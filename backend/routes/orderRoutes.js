@@ -1,11 +1,12 @@
 const express = require("express")
 const router = express.Router()
+const { protect } = require("../middleware/authMiddleware");
 
 const Order = require("../models/order")
 const { createOrder } = require("../controllers/orderController")
 
 // ✅ CREATE ORDER
-router.post("/create", createOrder)
+router.post("/create", protect, createOrder);
 
 
 // ✅ GET ALL ORDERS (ADMIN)

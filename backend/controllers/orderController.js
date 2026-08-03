@@ -1,24 +1,44 @@
 const mapService = require("../utils/mapService")
 const calculateETA = require("../utils/etaCalculator")
+const Order = require("../models/order");
 
 exports.createOrder = async (req, res) => {
   try {
-    const { items, address } = req.body
+    const {
+      customerName,
+      pickupAddress,
+      deliveryAddress,
+      items,
+    } = req.body;
 
-    const pickup = "Gudivada"   // fixed warehouse
-    const delivery = address
+    const pickup = "Gudivada";
+    const delivery = deliveryAddress;
 
-    const route = await mapService(pickup, delivery)
+    const route = await mapService(pickup, delivery);
 
-    const eta = calculateETA(route.distance, 1)
+    const eta = calculateETA(route.distance, 1);
+
+    const order = await Order.create({
+      user: req.user._id,
+      customerName,
+      pickupAddress,
+      deliveryAddress,
+      items,
+      distance: route.distance,
+      eta,
+    });
 
     res.json({
       success: true,
+      order,
       routeCoordinates: route.routeCoordinates,
-      eta
-    })
-
+      eta,
+    });
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    console.error(err);   
+    res.status(500).json({
+      success: false,
+      error: err.message,
+    });
   }
-}
+};

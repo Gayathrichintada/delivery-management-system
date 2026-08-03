@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import axios from "axios"
+import { useNavigate } from "react-router-dom";
 import { MapContainer, TileLayer, Polyline } from "react-leaflet"
 import "leaflet/dist/leaflet.css"
 import L from "leaflet"
@@ -17,6 +18,8 @@ function App() {
   const [products, setProducts] = useState([])
   const [filtered, setFiltered] = useState([])
   const [category, setCategory] = useState("all")
+  const [search, setSearch] = useState("");
+const [sort, setSort] = useState("");
 
   const [cart, setCart] = useState([])
   const [total, setTotal] = useState(0)
@@ -24,6 +27,9 @@ function App() {
   const [route, setRoute] = useState([])
   const [deliveryAddress, setDeliveryAddress] = useState("")
   const [eta, setEta] = useState(null)
+  const token = localStorage.getItem("token");
+const user = JSON.parse(localStorage.getItem("user"));
+const navigate = useNavigate();
 
   // ✅ FETCH PRODUCTS
   useEffect(() => {
@@ -36,32 +42,43 @@ function App() {
 
   // ✅ FILTER FIXED
   useEffect(() => {
+  let result = [...products];
 
-    if (category === "all") {
-      setFiltered(products)
-    }
-
-    else if (category === "beauty") {
-      setFiltered(products.filter(p =>
+  // Category Filter
+  if (category === "beauty") {
+    result = result.filter(
+      (p) =>
         p.category?.includes("beauty") ||
         p.category?.includes("fragrance")
-      ))
-    }
-
-    else if (category === "groceries") {
-      setFiltered(products.filter(p =>
-        p.category?.includes("groceries")
-      ))
-    }
-
-    else if (category === "dresses") {
-      setFiltered(products.filter(p =>
+    );
+  } else if (category === "groceries") {
+    result = result.filter((p) =>
+      p.category?.includes("groceries")
+    );
+  } else if (category === "dresses") {
+    result = result.filter(
+      (p) =>
         p.category?.includes("womens") ||
         p.category?.includes("mens")
-      ))
-    }
+    );
+  }
 
-  }, [category, products])
+  // Search
+  if (search) {
+    result = result.filter((p) =>
+      p.title.toLowerCase().includes(search.toLowerCase())
+    );
+  }
+
+  // Sorting
+  if (sort === "low") {
+    result.sort((a, b) => a.price - b.price);
+  } else if (sort === "high") {
+    result.sort((a, b) => b.price - a.price);
+  }
+
+  setFiltered(result);
+}, [category, search, sort, products]);
 
   // 🛒 ADD TO CART
   const addToCart = (item) => {
@@ -85,6 +102,10 @@ function App() {
 
   // 🚚 PLACE ORDER
   const placeOrder = async () => {
+    if (!token) {
+  alert("Please login first.");
+  return;
+}
 
     if (cart.length === 0) {
       alert("Cart empty")
@@ -96,12 +117,20 @@ function App() {
       return
     }
 
-    const res = await axios.post("http://localhost:5000/api/orders/create", {
-      customerName: "Customer",
-      pickupAddress: "Gudivada",
-      deliveryAddress,
-      items: cart
-    })
+    const res = await axios.post(
+  "http://localhost:5000/api/orders/create",
+  {
+    customerName: user?.name || "Customer",
+    pickupAddress: "Gudivada",
+    deliveryAddress,
+    items: cart
+  },
+  {
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
+  }
+);
 
     if (res.data.routeCoordinates) {
       setRoute(res.data.routeCoordinates)
@@ -124,15 +153,95 @@ function App() {
       }}>
         <h2 style={{ margin: 0 }}>Smart Delivery</h2>
 
-        <a href="/admin" style={{
+      <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+  <a
+    href="/admin"
+    style={{
+      color: "white",
+      textDecoration: "none",
+      background: "#4682B4",
+      padding: "8px 14px",
+      borderRadius: "6px",
+    }}
+  >
+    Admin
+  </a>
+
+  {!user ? (
+    <>
+      <a
+        href="/login"
+        style={{
           color: "white",
           textDecoration: "none",
-          background: "#87CEFA",
+          background: "#4682B4",
           padding: "8px 14px",
-          borderRadius: "6px"
-        }}>
-          Admin
-        </a>
+          borderRadius: "6px",
+        }}
+      >
+        Login
+      </a>
+
+      <a
+        href="/register"
+        style={{
+          color: "white",
+          textDecoration: "none",
+          background: "#4682B4",
+          padding: "8px 14px",
+          borderRadius: "6px",
+        }}
+      >
+        Register
+      </a>
+    </>
+  ) : (
+    <>
+      <a
+        href="/profile"
+        style={{
+          color: "white",
+          textDecoration: "none",
+          background: "#4682B4",
+          padding: "8px 14px",
+          borderRadius: "6px",
+        }}
+      >
+        Profile
+      </a>
+
+      <a
+        href="/orders"
+        style={{
+          color: "white",
+          textDecoration: "none",
+          background: "#4682B4",
+          padding: "8px 14px",
+          borderRadius: "6px",
+        }}
+      >
+        My Orders
+      </a>
+
+      <button
+        onClick={() => {
+          localStorage.clear();
+          window.location.href = "/";
+        }}
+        style={{
+          background: "#dc3545",
+          color: "white",
+          border: "none",
+          padding: "8px 14px",
+          borderRadius: "6px",
+          cursor: "pointer",
+        }}
+      >
+        Logout
+      </button>
+    </>
+  )}
+</div>
       </div>
 
       <div style={{ display: "flex", padding: "20px", gap: "20px" }}>
@@ -141,13 +250,41 @@ function App() {
         <div style={{ flex: 3 }}>
 
           <h3>Products</h3>
+          <div style={{ display: "flex", gap: "10px", marginBottom: "15px" }}>
+  <input
+    type="text"
+    placeholder="Search products..."
+    value={search}
+    onChange={(e) => setSearch(e.target.value)}
+    style={{
+      flex: 1,
+      padding: "8px",
+      borderRadius: "5px",
+      border: "1px solid #ccc"
+    }}
+  />
+
+  <select
+    value={sort}
+    onChange={(e) => setSort(e.target.value)}
+    style={{
+      padding: "8px",
+      borderRadius: "5px"
+    }}
+  >
+    <option value="">Sort</option>
+    <option value="low">Price: Low → High</option>
+    <option value="high">Price: High → Low</option>
+  </select>
+</div>
+
 
           {/* FILTER */}
           <div style={{ marginBottom: "15px" }}>
             <button onClick={() => setCategory("all")}>All</button>
             <button onClick={() => setCategory("beauty")}>Beauty</button>
             <button onClick={() => setCategory("groceries")}>Groceries</button>
-            <button onClick={() => setCategory("dresses")}>Dresses</button>
+            
           </div>
 
           {/* GRID */}
@@ -178,6 +315,25 @@ function App() {
                 }}>
                   Add to Cart
                 </button>
+                <button
+  onClick={() =>
+    navigate("/product", {
+      state: { product: p },
+    })
+  }
+  style={{
+    marginTop: "8px",
+    background: "#2563eb",
+    color: "white",
+    width: "100%",
+    padding: "8px",
+    border: "none",
+    borderRadius: "5px",
+    cursor: "pointer",
+  }}
+>
+  View Details
+</button>
               </div>
             ))}
           </div>
